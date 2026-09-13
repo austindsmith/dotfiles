@@ -33,7 +33,6 @@ lint.linters.kubeconform = {
 lint.linters_by_ft = {
 	lua = { "selene" },
 	python = { "ruff" },
-	markdown = { "markdownlint-cli2" },
 	yaml = { "yamllint" },
 	terraform = { "tflint" },
 	dockerfile = { "hadolint" },
