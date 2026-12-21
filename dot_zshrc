@@ -38,11 +38,26 @@ setopt AUTO_CD              # `dir` == `cd dir`
 setopt INTERACTIVE_COMMENTS # allow # comments at the prompt
 setopt NO_BEEP
 
+# History: atuin owns search (Ctrl+R / ↑), but zsh's own file feeds autosuggestions and
+# survives without atuin. Was unset before (nothing got saved since 2025-11).
+HISTFILE="$HOME/.zsh_history"
+HISTSIZE=100000
+SAVEHIST=100000
+setopt EXTENDED_HISTORY       # timestamps
+setopt INC_APPEND_HISTORY     # write as you go, not on exit
+setopt HIST_IGNORE_ALL_DUPS   # keep the newest copy only
+setopt HIST_IGNORE_SPACE      # " cmd" (leading space) isn't saved — for commands with secrets
+setopt HIST_REDUCE_BLANKS
+setopt HIST_VERIFY            # !! expands into the line instead of running immediately
+
 ###################################################
 #                     Aliases                     #
 ###################################################
 alias kssh="kitten ssh"
 alias clip="kitten clipboard"
+alias g="git"
+alias k="kubectl"
+(( $+commands[lazygit] )) && alias lg="lazygit"
 
 # chezmoi
 alias cz="chezmoi"
@@ -104,6 +119,16 @@ cbox() {
     echo "$text" | boxes -d "$lang" -p "$padding" -s "$size" -a c | kitten clipboard
 }
 
+# yazi, then cd to wherever you quit it (q). Q quits without cd.
+y() {
+  local tmp cwd
+  tmp="$(mktemp -t yazi-cwd.XXXXXX)"
+  yazi "$@" --cwd-file="$tmp"
+  cwd="$(<"$tmp")"
+  [[ -n "$cwd" && "$cwd" != "$PWD" ]] && builtin cd -- "$cwd"
+  rm -f -- "$tmp"
+}
+
 # Quick tunneling to Cloudnative PG databases
 db-tunnel() {
   tsh proxy db --tunnel --port=5432 "$1" --db-user="$2" --db-name="${3:-postgres}"
@@ -117,6 +142,23 @@ db-tunnel() {
 mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/zsh"
 zstyle ':autocomplete:*' default-context ''
 export ZSH_COMPDUMP="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump"
+
+# CLI completions, generated once and cached; regenerated when the binary is updated.
+# (Was `source <(flux completion zsh)` on every shell.) Must be on $fpath before compinit.
+_zcomp="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/completions"
+mkdir -p "$_zcomp"
+fpath=("$_zcomp" $fpath)
+for _c in kubectl helm flux talosctl gh; do
+  (( $+commands[$_c] )) || continue
+  if [[ ! -s "$_zcomp/_$_c" || "$commands[$_c]" -nt "$_zcomp/_$_c" ]]; then
+    case $_c in
+      gh) gh completion -s zsh ;;
+      *)  $_c completion zsh ;;
+    esac >| "$_zcomp/_$_c" 2>/dev/null
+  fi
+done
+unset _c _zcomp
+zstyle ':completion:*' matcher-list 'm:{a-z}={A-Za-z}' 'r:|[._-]=* r:|=*'   # case-insensitive, fuzzy-ish
 
 if [[ -r /usr/share/zsh-antidote/antidote.zsh ]]; then
   source /usr/share/zsh-antidote/antidote.zsh
@@ -134,5 +176,16 @@ command -v direnv   >/dev/null 2>&1 && eval "$(direnv hook zsh)"     # per-dir e
 command -v mise     >/dev/null 2>&1 && eval "$(mise activate zsh)"   # runtimes
 command -v starship >/dev/null 2>&1 && eval "$(starship init zsh)"   # prompt
 
-# Completions that need compdef (available once plugins have loaded)
-command -v flux >/dev/null 2>&1 && source <(flux completion zsh)
+###################################################
+#                   Keybindings                   #
+###################################################
+# (after plugins + atuin, which bind ↑ / Ctrl+R / Tab themselves)
+bindkey '^[[H'    beginning-of-line   # Home
+bindkey '^[[F'    end-of-line         # End
+bindkey '^[[3~'   delete-char         # Delete
+bindkey '^[[1;5C' forward-word        # Ctrl+→
+bindkey '^[[1;5D' backward-word       # Ctrl+←
+bindkey '^H'      backward-kill-word  # Ctrl+Backspace (kitty)
+bindkey '^[[3;5~' kill-word           # Ctrl+Delete
+autoload -Uz edit-command-line && zle -N edit-command-line
+bindkey '^X^E'    edit-command-line   # Ctrl+X Ctrl+E: edit the command in $EDITOR

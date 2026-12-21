@@ -4,7 +4,7 @@
 hl.layer_rule({ match = { namespace = "quickshell" }, blur = true, blur_popups = true, ignore_alpha = 0.2 })
 
 -- Picker + session menu: blur the whole screen behind them, with a soft fade.
-for _, ns in ipairs({ "theme-picker", "session-menu" }) do
+for _, ns in ipairs({ "theme-picker", "session-menu", "qs-launcher" }) do
     hl.layer_rule({ match = { namespace = ns }, blur = true, ignore_alpha = 0, animation = "fade" })
 end
 

@@ -1,3 +1,4 @@
-zsh-users/zsh-syntax-highlighting
-zsh-users/zsh-autosuggestions
+# Order matters: zsh-autocomplete first, syntax highlighting last (it must wrap every other widget).
 marlonrichert/zsh-autocomplete
+zsh-users/zsh-autosuggestions
+zsh-users/zsh-syntax-highlighting

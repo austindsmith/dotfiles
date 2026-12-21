@@ -123,8 +123,8 @@ hl.bind(mainMod .. " + W", hl.dsp.exec_cmd("qs ipc call picker toggle"))
 hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("$HOME/.local/bin/theme random"))
 hl.bind(mainMod .. " + ALT + W", hl.dsp.exec_cmd("$HOME/.local/bin/theme mode toggle"))
 
--- Clipboard history (rofi plugin)
-hl.bind(
-    mainMod .. " + CTRL + V",
-    hl.dsp.exec_cmd('rofi -show clipboard -modi "clipboard:$HOME/.config/rofi/plugins/cliphist-rofi-img" -show-icons')
-)
+-- Launcher modes directly: clipboard history, SSH hosts, emoji, window switcher
+hl.bind(mainMod .. " + CTRL + V", hl.dsp.exec_cmd("qs ipc call launcher openMode clip"))
+hl.bind(mainMod .. " + CTRL + X", hl.dsp.exec_cmd("qs ipc call launcher openMode ssh"))
+hl.bind(mainMod .. " + period", hl.dsp.exec_cmd("qs ipc call launcher openMode emoji"))
+hl.bind(mainMod .. " + Tab", hl.dsp.exec_cmd("qs ipc call launcher openMode win"))

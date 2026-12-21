@@ -1,3 +1,4 @@
 module launcher
 Launcher 1.0 Launcher.qml
+LauncherItem 1.0 LauncherItem.qml
 LauncherState 1.0 LauncherState.qml

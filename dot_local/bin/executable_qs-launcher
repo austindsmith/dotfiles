@@ -1,0 +1,222 @@
+#!/usr/bin/env bash
+# Backend for the Quickshell launcher (SUPER+R). The QML side shows/filters; this lists and acts.
+#
+#   qs-launcher list <mode> [query]   → TSV rows: id<TAB>title<TAB>subtitle<TAB>icon
+#   qs-launcher run  <mode> <id> [alt] → do the thing (alt = Shift+Enter variant)
+#   qs-launcher preview clip <id>      → full text of a clipboard entry
+#   qs-launcher delete clip <id>
+#
+# icon column: "img:/path" (image file), "glyph:X" (text glyph) or an icon-theme name.
+# Modes: clip ssh win files emoji pass sys calc run web
+set -uo pipefail
+export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
+CACHE="${XDG_CACHE_HOME:-$HOME/.cache}/qs-launcher"
+mkdir -p "$CACHE"
+
+have() { command -v "$1" >/dev/null 2>&1; }
+clean() { tr '\t\n\r' '   ' | cut -c1-200; }   # one-line, tab-free, bounded
+row() { printf '%s\t%s\t%s\t%s\n' "$1" "$(printf '%s' "$2" | clean)" "$(printf '%s' "$3" | clean)" "$4"; }
+notify() { have notify-send && notify-send -a Launcher -t 2500 "$@"; }
+detach() { setsid -f "$@" >/dev/null 2>&1 </dev/null; }
+terminal() { detach kitty "$@"; }
+
+# ── clipboard ─────────────────────────────────────────────────────────────────
+clip_list() {
+  have cliphist || { row __none "cliphist is not installed" "" dialog-warning; return; }
+  # One awk pass for text rows; images get decoded once into the cache for thumbnails.
+  cliphist list | head -n 300 | awk -F'\t' -v cache="$CACHE" '
+    {
+      id = $1; p = substr($0, length(id) + 2)
+      if (match(p, /^\[\[ binary data [^ ]+ [^ ]+ [a-z]+ [0-9]+x[0-9]+/)) {
+        split(p, w, " ")   # [[ binary data 18 KiB png 858x99 ]]
+        f = cache "/clip-" id "." w[6]
+        print id "\t" "Image " w[7] "\t" w[6] " · " w[4] " " w[5] "\t" "img:" f
+        print id "\t" f > "/dev/stderr"
+      } else {
+        gsub(/[\t\r]/, " ", p)
+        # Mask things that look like passwords/tokens (one word, 10-80 chars, mixed character classes).
+        if (p !~ / / && length(p) >= 10 && length(p) <= 80 && p ~ /[a-z]/ && p ~ /[A-Z0-9]/ && p ~ /[^a-zA-Z0-9]/ \
+            || p ~ /^(ghp_|github_pat_|sk-|xox[bp]-|AKIA)/)
+          print id "\t" "•••••••••••• (" length(p) " chars)" "\t" "looks like a secret · Shift+Del to remove" "\t" "glyph:󰌾"
+        else
+          print id "\t" substr(p, 1, 200) "\t\t" "glyph:󰅍"
+      }
+    }' 2> >(while IFS=$'\t' read -r id f; do
+             [[ -s "$f" ]] || printf '%s\t\n' "$id" | cliphist decode >"$f" 2>/dev/null
+           done)
+}
+clip_run() { printf '%s\t\n' "$1" | cliphist decode | wl-copy; }
+clip_preview() { printf '%s\t\n' "$1" | cliphist decode | head -c 4000 | head -n 60; }
+clip_delete() {
+  printf '%s\t\n' "$1" | cliphist delete
+  rm -f "$CACHE"/clip-"$1".*
+}
+
+# ── ssh (hosts from ~/.ssh/config and config.d) ─────────────────────────────────
+ssh_list() {
+  local files=("$HOME/.ssh/config") f
+  for f in "$HOME"/.ssh/config.d/*; do [[ -f "$f" ]] && files+=("$f"); done
+  awk '
+    function flush() { for (i = 1; i <= n; i++) if (!(aliases[i] in seen)) { seen[aliases[i]]; print aliases[i] "\t" hn "\t" us } n = 0; hn = ""; us = "" }
+    tolower($1) == "host" { flush(); for (i = 2; i <= NF; i++) if ($i !~ /[*?!]/) aliases[++n] = $i; next }
+    tolower($1) == "match" { flush(); next }
+    tolower($1) == "hostname" { hn = $2 }
+    tolower($1) == "user" { us = $2 }
+    END { flush() }' "${files[@]}" 2>/dev/null |
+  while IFS=$'\t' read -r alias hn us; do
+    local icon=network-server
+    case $alias in github*) icon=github-desktop ;; esac
+    row "$alias" "$alias" "${us:+$us@}${hn:-$alias}" "$icon"
+  done
+}
+ssh_run() { terminal --title "ssh $1" ssh "$1"; }
+
+# ── windows ───────────────────────────────────────────────────────────────────
+win_list() {
+  hyprctl clients -j | jq -r '.[] | select(.mapped and .title != "") |
+    [.address, .title, "\(.class) · workspace \(.workspace.name)", (.class | ascii_downcase)] | @tsv'
+}
+win_run() { hyprctl dispatch "hl.dsp.focus({ window = \"address:$1\" })" >/dev/null; }
+
+# ── files ─────────────────────────────────────────────────────────────────────
+files_list() {
+  local q=$1
+  [[ -n "$q" ]] || { row __none "Type to search files in ~" "fd, ignores hidden + .gitignored" glyph:󰈞; return; }
+  have fd || { row __none "fd is not installed" "" dialog-warning; return; }
+  fd --max-results 60 --ignore-case --full-path -- "$q" "$HOME" 2>/dev/null | while read -r p; do
+    local icon=text-x-generic
+    [[ -d "$p" ]] && icon=folder
+    case ${p,,} in *.png|*.jpg|*.jpeg|*.webp|*.gif) icon="img:$p" ;; *.pdf) icon=application-pdf ;; esac
+    row "$p" "$(basename "$p")" "${p/#$HOME/\~}" "$icon"
+  done
+}
+files_run() {
+  if [[ "${2:-}" == alt ]]; then detach xdg-open "$(dirname "$1")"; else detach xdg-open "$1"; fi
+}
+
+# ── emoji (built once from Python's Unicode database) ─────────────────────────────
+emoji_list() {
+  local db="$CACHE/emoji.tsv"
+  if [[ ! -s "$db" ]]; then
+    python3 -I - >"$db" <<'PY'
+import unicodedata
+ranges = [(0x1F300, 0x1F5FF), (0x1F600, 0x1F64F), (0x1F680, 0x1F6FF), (0x1F900, 0x1F9FF),
+          (0x1FA70, 0x1FAFF), (0x2600, 0x26FF), (0x2700, 0x27BF)]
+for lo, hi in ranges:
+    for cp in range(lo, hi + 1):
+        try:
+            name = unicodedata.name(chr(cp)).lower()
+        except ValueError:
+            continue
+        print(f"{chr(cp)}\t{chr(cp)}  {name}\tU+{cp:04X}\tglyph:{chr(cp)}")
+PY
+  fi
+  cat "$db"
+}
+emoji_run() { printf '%s' "$1" | wl-copy; notify "Copied $1"; }
+
+# ── 1Password (needs the CLI: app → Settings → Developer → Integrate with 1Password CLI) ──
+pass_list() {
+  have op || { row __none "1Password CLI (op) is not installed" "" dialog-warning; return; }
+  local json
+  if ! json=$(timeout 60 op item list --format json 2>&1); then
+    row __none "1Password CLI isn't signed in" "Enable: 1Password → Settings → Developer → Integrate with 1Password CLI" 1password
+    return
+  fi
+  jq -r '.[] | [.id, .title, ([.category, .vault.name, (.additional_information // "")] | map(select(. != "")) | join(" · ")), "1password"] | @tsv' <<<"$json"
+}
+pass_run() {
+  local v what
+  if [[ "${2:-}" == alt ]]; then
+    what="one-time code"; v=$(op item get "$1" --otp 2>/dev/null)
+  else
+    what="password"; v=$(op item get "$1" --fields password --reveal 2>/dev/null)
+  fi
+  [[ -n "$v" ]] || { notify "1Password" "No $what on that item"; return 1; }
+  # --sensitive: tells cliphist (and other managers) not to store it.
+  printf '%s' "$v" | wl-copy --sensitive
+  notify "1Password" "Copied $what — clears in 45 s"
+  (sleep 45; [[ "$(wl-paste -n 2>/dev/null)" == "$v" ]] && wl-copy --clear) >/dev/null 2>&1 &
+  disown
+}
+
+# ── system actions + theme presets ──────────────────────────────────────────────
+sys_list() {
+  row lock "Lock screen" "loginctl lock-session" system-lock-screen
+  row suspend "Suspend" "systemctl suspend" system-suspend
+  row logout "Log out" "end the Hyprland session" system-log-out
+  row reboot "Reboot" "" system-reboot
+  row poweroff "Power off" "" system-shutdown
+  row mode "Toggle dark / light" "theme mode toggle" glyph:󰔎
+  row random "Random wallpaper" "theme random" glyph:󰸉
+  row picker "Theme picker" "presets + wallpapers" glyph:󰏘
+  row dnd "Toggle do-not-disturb" "notifications" glyph:󰂛
+  row colorpick "Pick a color" "hyprpicker → clipboard" glyph:󰈊
+  row shot "Screenshot region → annotate" "hyprshot + satty" glyph:󰹑
+  row reload "Reload Hyprland config" "" glyph:󰑓
+  if have theme; then
+    theme presets --json 2>/dev/null | jq -r '.[] | ["preset:\(.id)", "Theme: \(.name)", "\(.mode // "") \(.scheme // "")", "glyph:󰸌"] | @tsv' 2>/dev/null
+  fi
+}
+sys_run() {
+  case $1 in
+    lock) loginctl lock-session ;;
+    suspend) systemctl suspend ;;
+    logout) systemctl --user is-active --quiet 'wayland-wm@*.service' && exec uwsm stop
+            hyprctl dispatch 'hl.dsp.exit()' ;;
+    reboot) systemctl reboot ;;
+    poweroff) systemctl poweroff ;;
+    mode) theme mode toggle ;;
+    random) theme random ;;
+    picker) qs ipc call picker toggle ;;
+    dnd) qs ipc call notifications dnd ;;
+    colorpick) sleep 0.3; hyprpicker -a ;;
+    shot) sleep 0.3; mkdir -p ~/Pictures/Screenshots; hyprshot -m region --freeze --raw | satty --filename - ;;
+    reload) hyprctl reload ;;
+    preset:*) theme preset "${1#preset:}" ;;
+  esac
+}
+
+# ── one-shot modes ────────────────────────────────────────────────────────────
+calc_list() {
+  local q=$1 out
+  [[ -n "$q" ]] || { row __none "Type an expression" "15% * 80 · 3 ft to cm · 0x1f to dec · 20 USD to EUR · now to UTC" glyph:󰃬; return; }
+  have qalc || { row __none "qalc (libqalculate) is not installed" "" dialog-warning; return; }
+  out=$(timeout 3 qalc -t -- "$q" 2>/dev/null | tail -n1)
+  [[ -n "$out" ]] && row "$out" "$out" "Enter: copy · $q" glyph:󰃬
+}
+calc_run() { printf '%s' "$1" | wl-copy; notify "Copied" "$1"; }
+
+run_list() {
+  [[ -n "$1" ]] || { row __none "Type a shell command" "Enter: in kitty · Shift+Enter: in background" glyph:󰆍; return; }
+  row "$1" "$1" "Enter: run in kitty · Shift+Enter: run in background" glyph:󰆍
+}
+run_run() {
+  if [[ "${2:-}" == alt ]]; then detach zsh -ic "$1"
+  else terminal --hold zsh -ic "$1"; fi
+}
+
+web_list() {
+  [[ -n "$1" ]] || { row __none "Search the web" "DuckDuckGo · !g !yt !aw bangs work" glyph:󰖟; return; }
+  row "$1" "Search: $1" "duckduckgo.com" glyph:󰖟
+}
+web_run() { detach xdg-open "https://duckduckgo.com/?q=$(jq -rn --arg q "$1" '$q|@uri')"; }
+
+# ── dispatch ──────────────────────────────────────────────────────────────────
+cmd=${1:-}; mode=${2:-}; arg=${3:-}; alt=${4:-}
+case $cmd in
+  list)
+    case $mode in
+      clip|ssh|win|files|emoji|pass|sys|calc|run|web) "${mode}_list" "$arg" ;;
+      *) echo "unknown mode: $mode" >&2; exit 2 ;;
+    esac ;;
+  run)
+    [[ "$arg" == __none ]] && exit 0
+    case $mode in
+      clip|ssh|win|files|emoji|pass|sys|calc|run|web) "${mode}_run" "$arg" "$alt" ;;
+      *) exit 2 ;;
+    esac ;;
+  preview) [[ "$mode" == clip ]] && clip_preview "$arg" ;;
+  delete) [[ "$mode" == clip ]] && clip_delete "$arg" ;;
+  *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 2 ;;
+esac
