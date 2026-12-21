@@ -1,9 +1,18 @@
 # Dotfiles
 
+chezmoi-managed config for Hyprland (Lua) + Quickshell on Arch (CachyOS desktop, EndeavourOS laptop).
+
+- **Theming:** one wallpaper → [matugen](https://github.com/InioX/matugen) → every app
+  (GTK/libadwaita via adw-gtk3, Qt, KDE, Hyprland, Quickshell, kitty, VS Code, swaync, rofi…).
+  `theme` CLI / SUPER+W picker, presets in `dot_config/theme/presets/`, animated wallpapers via awww.
+- **Tasks:** `just` (apply, update, doctor, packages, login, report…).
+- **Root setup:** `system/` (packages, SDDM + autologin). Never applied by chezmoi.
+- **New machine:** `chezmoi init --apply <repo>` → `just bootstrap` → `just login`.
+
 ## Todo
 
-- [ ] Cleanup and organize
-- [ ] Uniformize color schemes/themes
+- [x] Cleanup and organize
+- [x] Uniformize color schemes/themes
 - [ ] Get back to neovim and tmux
 
 - [Color scheme](https://github.com/Sha1rholder/polycarbonate-dark-theme)

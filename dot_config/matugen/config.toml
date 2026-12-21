@@ -1,57 +1,103 @@
+# matugen — generates every app's colors from the current wallpaper (or a fixed source color).
+# Driven by ~/.local/bin/theme; you normally never call matugen directly.
+# Templates live in ./templates; every output_path is a GENERATED file that chezmoi ignores.
+# Syntax: {{colors.<role>.default.hex}}  (default = whichever of dark/light is active)
+# Filters: | lighten: 8   | set_alpha: 0.5 (needs hex_alpha)   — see `matugen --filter-docs-html`
+
 [config]
-dark = true
-scheme = "scheme-neutral"
+# Fallback when an image has no usable color (e.g. pure greyscale).
+fallback_color = "#5ac1fe"
 
-[templates.rofi]
-input_path = '~/.config/matugen/templates/rofi-colors.rasi'
-output_path = '~/.config/rofi/themes/colors.rasi'
+# Terminal / semantic accents. `blend = true` harmonizes them toward the wallpaper's hue,
+# so reds/greens look like they belong to the theme instead of clashing with it.
+[config.custom_colors]
+red     = { color = "#ef7177", blend = true }
+green   = { color = "#aad84c", blend = true }
+yellow  = { color = "#feb454", blend = true }
+blue    = { color = "#5ac1fe", blend = true }
+magenta = { color = "#d2a6fe", blend = true }
+cyan    = { color = "#39bae5", blend = true }
 
-[templates.vscode]
-input_path = "~/.config/matugen/templates/vscode-colors.json"
-output_path = "~/.dotfiles/.vscode/extensions/matugen-theme/theme.json"
-
-[templates.micro]
-input_path = '~/.config/matugen/templates/micro-colors.css'
-output_path = '~/.config/micro/colorschemes/matugen.micro'
-
-[templates.kitty]
-input_path = '~/.config/matugen/templates/kitty-colors.conf'
-output_path = '~/.config/kitty/colors.conf'
-post_hook = 'pkill -SIGUSR1 kitty'
-
-[templates.waybar]
-input_path = '~/.config/matugen/templates/waybar-colors.css'
-output_path = '~/.config/waybar/colors.css'
-#post_hook = 'pkill -SIGUSR2 waybar && nohup waybar'
-
-[templates.starship]
-input_path = '~/.config/matugen/templates/starship-colors.toml'
-output_path = '~/.config/starship/starship.toml'
-
-[templates.vesktop]
-input_path = '~/.config/matugen/templates/discord-colors.css'
-output_path = '~/.dotfiles/vesktop/.config/vesktop/themes/colors.css'
-
+# ── Toolkits ────────────────────────────────────────────────────────────────
 [templates.gtk3]
-input_path = '~/.config/matugen/templates/gtk-colors.css'
-output_path = '~/.config/gtk-3.0/colors.css'
-post_hook = 'gsettings set org.gnome.desktop.interface gtk-theme ""; gsettings set org.gnome.desktop.interface gtk-theme "Matugen"'
+input_path  = "~/.config/matugen/templates/gtk.css"
+output_path = "~/.config/gtk-3.0/gtk.css"
+
 [templates.gtk4]
-input_path = '~/.config/matugen/templates/gtk-colors.css'
-output_path = '~/.config/gtk-4.0/colors.css'
-
-[templates.kvantum_kvconfig]
-input_path = '~/.config/matugen/templates/kvantum-colors.kvconfig'
-output_path = '~/.config/Kvantum/matugen/matugen.kvconfig'
-
-[templates.kvantum_svg]
-input_path = '~/.config/matugen/templates/kvantum-colors.svg'
-output_path = '~/.config/Kvantum/matugen/matugen.svg'
+input_path  = "~/.config/matugen/templates/gtk.css"
+output_path = "~/.config/gtk-4.0/gtk.css"
 
 [templates.qt5ct]
-input_path = '~/.config/matugen/templates/qtct-colors.conf'
-output_path = '~/.config/qt5ct/colors/matugen.conf'
+input_path  = "~/.config/matugen/templates/qtct-colors.conf"
+output_path = "~/.config/qt5ct/colors/matugen.conf"
 
 [templates.qt6ct]
-input_path = '~/.config/matugen/templates/qtct-colors.conf'
-output_path = '~/.config/qt6ct/colors/matugen.conf'
+input_path  = "~/.config/matugen/templates/qtct-colors.conf"
+output_path = "~/.config/qt6ct/colors/matugen.conf"
+
+# KDE apps (Dolphin, Kate, Okular, KDE file dialogs) read content colors from here.
+[templates.kdeglobals]
+input_path  = "~/.config/matugen/templates/kdeglobals"
+output_path = "~/.config/kdeglobals"
+
+# ── Desktop ─────────────────────────────────────────────────────────────────
+[templates.hyprland]
+input_path  = "~/.config/matugen/templates/hypr-colors.lua"
+output_path = "~/.config/hypr/generated/colors.lua"
+
+[templates.hyprlock]
+input_path  = "~/.config/matugen/templates/hyprlock-colors.conf"
+output_path = "~/.config/hypr/generated/hyprlock-colors.conf"
+
+# Quickshell watches this file and animates to the new colors.
+[templates.quickshell]
+input_path  = "~/.config/matugen/templates/quickshell-colors.json"
+output_path = "~/.config/quickshell/generated/colors.json"
+
+[templates.swaync]
+input_path  = "~/.config/matugen/templates/swaync-colors.css"
+output_path = "~/.config/swaync/colors.css"
+
+[templates.rofi]
+input_path  = "~/.config/matugen/templates/rofi-colors.rasi"
+output_path = "~/.config/rofi/themes/colors.rasi"
+
+# ── Apps ────────────────────────────────────────────────────────────────────
+[templates.kitty]
+input_path  = "~/.config/matugen/templates/kitty-colors.conf"
+output_path = "~/.config/kitty/colors.conf"
+
+# VS Code / Code - OSS: full color theme JSON; `theme` injects it into settings.json as
+# workbench.colorCustomizations (+ token colors), which VS Code applies live.
+[templates.vscode]
+input_path  = "~/.config/matugen/templates/vscode-colors.json"
+output_path = "~/.local/share/theme/vscode-matugen/themes/matugen-color-theme.json"
+
+[templates.micro]
+input_path  = "~/.config/matugen/templates/micro-colors.css"
+output_path = "~/.config/micro/colorschemes/matugen.micro"
+
+# Vesktop: enable "matugen.theme.css" once in Settings → Themes.
+[templates.vesktop]
+input_path  = "~/.config/matugen/templates/discord-colors.css"
+output_path = "~/.config/vesktop/themes/matugen.theme.css"
+
+[templates.yazi]
+input_path  = "~/.config/matugen/templates/yazi-theme.toml"
+output_path = "~/.config/yazi/theme.toml"
+
+[templates.btop]
+input_path  = "~/.config/matugen/templates/btop.theme"
+output_path = "~/.config/btop/themes/matugen.theme"
+
+[templates.obsidian]
+input_path  = "~/.config/matugen/templates/obsidian-matugen.css"
+output_path = "~/Documents/obsidian/.obsidian/snippets/matugen.css"
+
+[templates.pywalfox]
+input_path  = "~/.config/matugen/templates/pywalfox-colors.json"
+output_path = "~/.cache/wal/colors.json"
+
+[templates.satty]
+input_path  = "~/.config/matugen/templates/satty-config.toml"
+output_path = "~/.config/satty/config.toml"

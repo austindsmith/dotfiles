@@ -1,0 +1,85 @@
+# ~/.gitconfig — managed by chezmoi (dot_gitconfig.tmpl). Machine-local overrides: ~/.gitconfig.local
+[user]
+	name = Austin Smith
+	email = austindsmith_accounts@proton.me
+	# Commits/tags are signed with this SSH key (see [gpg "ssh"] below).
+	signingKey = {{ .chezmoi.homeDir }}/.ssh/keys/austin@theblacklodge.org.pub
+
+[init]
+	defaultBranch = main
+
+# ── Signing ──────────────────────────────────────────────────────────────
+# git-ssh-sign uses 1Password's op-ssh-sign when the 1Password SSH agent is running,
+# otherwise ssh-keygen with the key from ssh-agent / ~/.ssh/keys. So signing works on
+# both machines whether or not 1Password is open.
+[gpg]
+	format = ssh
+[gpg "ssh"]
+	program = {{ .chezmoi.homeDir }}/.local/bin/git-ssh-sign
+	allowedSignersFile = {{ .chezmoi.homeDir }}/.config/git/allowed_signers
+[commit]
+	gpgSign = true
+[tag]
+	gpgSign = true
+	sort = version:refname
+
+# ── Diffs: delta when installed (pacman -S git-delta), plain less otherwise ──
+[core]
+	pager = command -v delta >/dev/null 2>&1 && exec delta || exec less -FRX
+	autocrlf = input
+[interactive]
+	diffFilter = command -v delta >/dev/null 2>&1 && exec delta --color-only || exec cat
+[delta]
+	navigate = true          # n / N jump between files
+	line-numbers = true
+	hyperlinks = true
+	syntax-theme = ansi      # follows the terminal palette → matugen colors
+	file-style = bold
+	hunk-header-style = file line-number syntax
+[diff]
+	algorithm = histogram
+	colorMoved = default
+	mnemonicPrefix = true
+	renames = true
+[merge]
+	conflictStyle = zdiff3
+
+# ── Workflow ─────────────────────────────────────────────────────────────
+[pull]
+	rebase = true
+[rebase]
+	autoStash = true
+	autoSquash = true
+	updateRefs = true
+[push]
+	autoSetupRemote = true
+	followTags = true
+[fetch]
+	prune = true
+	pruneTags = true
+[rerere]
+	enabled = true
+	autoUpdate = true
+[branch]
+	sort = -committerdate
+[column]
+	ui = auto
+[help]
+	autocorrect = prompt
+[status]
+	showStash = true
+
+[alias]
+	st = status -sb
+	lg = log --graph --pretty=format:'%C(auto)%h%d %s %C(dim)%an, %ar%C(reset)'
+	last = log -1 HEAD --stat
+	amend = commit --amend --no-edit
+	undo = reset --soft HEAD~1
+	wip = !git add -A && git commit --no-verify --no-gpg-sign -m wip
+	verify = log --show-signature -1
+
+[safe]
+	directory = *
+
+[include]
+	path = ~/.gitconfig.local

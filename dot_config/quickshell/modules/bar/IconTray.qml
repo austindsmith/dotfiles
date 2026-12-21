@@ -35,9 +35,5 @@ Repeater {
             anchor.edges: Edges.Bottom
             anchor.gravity: Edges.Bottom
         }
-        Component.onCompleted: {
-            console.log(modelData.id);
-            console.log(modelData.icon);
-        }
     }
 }

@@ -8,20 +8,55 @@
 #                   Environment                   #
 ###################################################
 
-export PATH="$HOME/Applications/ebook-tools:$PATH"
-export PATH="$HOME/.local/bin:$PATH"
-export PATH="$HOME/.npm-global/bin:$PATH"
-export PATH="$PATH:$(go env GOPATH)/bin"
+# `path` is zsh's array view of $PATH; -U drops duplicates so re-sourcing never grows it.
+typeset -U path PATH
+path=(
+  "$HOME/.local/bin"
+  "$HOME/.cargo/bin"
+  "${GOPATH:-$HOME/go}/bin"          # was $(go env GOPATH): spawned Go on every new shell
+  "$HOME/.npm-global/bin"
+  "$HOME/.terragrunt/bin"
+  "$HOME/.rd/bin"                    # Rancher Desktop
+  "$HOME/Applications/ebook-tools"
+  $path
+)
 
 export STARSHIP_CONFIG="${STARSHIP_CONFIG:-$HOME/.config/starship/starship.toml}"
 export PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+
+# SSH agent: systemd's ssh-agent.socket (enabled by chezmoi). ~/.ssh/config switches to the
+# 1Password agent automatically when that one is running.
+if [[ -z "$SSH_AUTH_SOCK" && -S "$XDG_RUNTIME_DIR/ssh-agent.socket" ]]; then
+  export SSH_AUTH_SOCK="$XDG_RUNTIME_DIR/ssh-agent.socket"
+fi
+
+###################################################
+#                     Options                     #
+###################################################
+
+setopt AUTO_CD              # `dir` == `cd dir`
+setopt INTERACTIVE_COMMENTS # allow # comments at the prompt
+setopt NO_BEEP
 
 ###################################################
 #                     Aliases                     #
 ###################################################
 alias kssh="kitten ssh"
-
 alias clip="kitten clipboard"
+
+# chezmoi
+alias cz="chezmoi"
+alias cza="chezmoi apply -v"
+alias czd="chezmoi diff"
+alias cze="chezmoi edit --apply"
+alias czcd='cd "$(chezmoi source-path)"'
+
+if command -v eza >/dev/null 2>&1; then
+  alias ls="eza --group-directories-first --icons=auto"
+  alias ll="eza -l --git --group-directories-first --icons=auto"
+  alias la="eza -la --git --group-directories-first --icons=auto"
+  alias lt="eza --tree --level=2 --icons=auto"
+fi
 
 ###################################################
 #                    Functions                    #
@@ -68,68 +103,36 @@ cbox() {
 
     echo "$text" | boxes -d "$lang" -p "$padding" -s "$size" -a c | kitten clipboard
 }
+
 # Quick tunneling to Cloudnative PG databases
 db-tunnel() {
   tsh proxy db --tunnel --port=5432 "$1" --db-user="$2" --db-name="${3:-postgres}"
 }
 
 ###################################################
-#                  Autocomplete                   #
-###################################################
-autoload -Uz compinit
-
-# Put zcompdump in XDG-ish cache location to avoid clutter and speed up init
-_ZSH_CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}/zsh"
-mkdir -p "$_ZSH_CACHE_DIR"
-
-# -C = skip recompilation check (faster); remove -C if you change functions a lot
-compinit -d "$_ZSH_CACHE_DIR/zcompdump" -C
-zmodload zsh/complist
-
-# Shell
-# Command history
-if command -v atuin >/dev/null 2>&1; then
-  eval "$(atuin init zsh)"
-fi
-
-# Makes folder navigation easier, run with `z {folder_name}`
-if command -v zoxide >/dev/null 2>&1; then
-  eval "$(zoxide init zsh)"
-fi
-
-#if command -v tmux &> /dev/null && [ -z "$TMUX" ]; then
-#  exec tmux
-#fi
-
-# Customize appearance of shell
-if command -v starship >/dev/null 2>&1; then
-  eval "$(starship init zsh)"
-fi
-
-# For Python auto venv activation
-if command -v direnv >/dev/null 2>&1; then
-  eval "$(direnv hook zsh)"
-fi
-
-# Flux autocomplete
-command -v flux >/dev/null && . <(flux completion zsh)
-
-### MANAGED BY RANCHER DESKTOP START (DO NOT EDIT)
-export PATH="/home/austin/.rd/bin:$PATH"
-### MANAGED BY RANCHER DESKTOP END (DO NOT EDIT)
-
-if command -v mise >/dev/null 2>&1; then
-  eval "$(mise activate zsh)"   # or fish, bash
-fi
-
-###################################################
 #                     Plugins                     #
 ###################################################
+# zsh-autocomplete runs compinit itself (calling it here too slows startup and fights the plugin).
+# Its dump goes to the cache dir instead of cluttering $HOME.
+mkdir -p "${XDG_CACHE_HOME:-$HOME/.cache}/zsh"
+zstyle ':autocomplete:*' default-context ''
+export ZSH_COMPDUMP="${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zcompdump"
 
-source /usr/share/zsh-antidote/antidote.zsh
+if [[ -r /usr/share/zsh-antidote/antidote.zsh ]]; then
+  source /usr/share/zsh-antidote/antidote.zsh
+  antidote load   # reads ~/.zsh_plugins.txt
+else
+  autoload -Uz compinit && compinit -d "$ZSH_COMPDUMP"
+fi
 
-antidote load
+###################################################
+#                     Tools                       #
+###################################################
+command -v atuin    >/dev/null 2>&1 && eval "$(atuin init zsh)"      # history (Ctrl+R)
+command -v zoxide   >/dev/null 2>&1 && eval "$(zoxide init zsh)"     # `z <dir>`
+command -v direnv   >/dev/null 2>&1 && eval "$(direnv hook zsh)"     # per-dir env / venvs
+command -v mise     >/dev/null 2>&1 && eval "$(mise activate zsh)"   # runtimes
+command -v starship >/dev/null 2>&1 && eval "$(starship init zsh)"   # prompt
 
-zsh_plugins=~/.zsh_plugins
-export PATH="/home/austin/.terragrunt/bin:$PATH"
-export PATH="$HOME/.cargo/bin:$PATH"
+# Completions that need compdef (available once plugins have loaded)
+command -v flux >/dev/null 2>&1 && source <(flux completion zsh)

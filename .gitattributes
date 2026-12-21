@@ -1,0 +1,3 @@
+# Strip machine-generated theme keys from VS Code settings when committing (`theme` injects them on
+# every wallpaper change). Filter is defined in .git/config by `just bootstrap` / `just git-filters`.
+vscode/settings.json filter=vscode-theme

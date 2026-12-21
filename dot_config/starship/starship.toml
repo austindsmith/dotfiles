@@ -3,7 +3,17 @@
 
 # Sets user-defined palette
 # Palettes must be defined _after_ this line
-palette = "catppuccin_macchiato"
+palette = "terminal"
+
+# "terminal" maps the catppuccin names used below onto ANSI colors, so the prompt follows the
+# kitty palette that `theme` generates. Switch back to palette = "catppuccin_macchiato" any time.
+[palettes.terminal]
+green = "green"
+red = "red"
+peach = "yellow"
+mauve = "purple"
+lavender = "blue"
+subtext1 = "bright-black"
 
 # Starship modules
 [character]

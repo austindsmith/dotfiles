@@ -1,3 +1,11 @@
 module bar
 Bar 1.0 Bar.qml
+BarLabel 1.0 BarLabel.qml
+BarPopup 1.0 BarPopup.qml
+BluetoothButton 1.0 BluetoothButton.qml
 IconTray 1.0 IconTray.qml
+NetworkButton 1.0 NetworkButton.qml
+NotifButton 1.0 NotifButton.qml
+PopupHeader 1.0 PopupHeader.qml
+PopupRow 1.0 PopupRow.qml
+Sep 1.0 Sep.qml

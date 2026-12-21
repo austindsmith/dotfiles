@@ -1,0 +1,30 @@
+# Curated wallpaper pack for `theme fetch` → ~/Pictures/Wallpapers (not stored in git).
+# Source: https://github.com/dharmx/walls — add lines as: <file-name> <url>
+surf-trip.jpg https://raw.githubusercontent.com/dharmx/walls/main/m-26.jp/a_man_standing_next_to_a_car_with_a_surfboard.jpg
+wave-rider.jpg https://raw.githubusercontent.com/dharmx/walls/main/m-26.jp/a_couple_of_planes_flying_over_a_wave.jpg
+summer-road.jpg https://raw.githubusercontent.com/dharmx/walls/main/anime/a_road_with_power_lines_and_grass_fields.jpg
+sakura-branch.jpg https://raw.githubusercontent.com/dharmx/walls/main/cherry/a_branch_with_pink_flowers_01.jpg
+midnight-shade.jpg https://raw.githubusercontent.com/dharmx/walls/main/anime/a_cartoon_of_a_woman_sitting_in_a_chair_with_a_paddle.jpg
+eva-red.png https://raw.githubusercontent.com/dharmx/walls/main/evangelion/a_cartoon_of_a_monster.png
+rice-terraces.png https://raw.githubusercontent.com/dharmx/walls/main/anime/a_landscape_of_a_farm_with_trees_and_a_blue_sky.png
+flag-plaza.jpg https://raw.githubusercontent.com/dharmx/walls/main/anime/a_statue_of_a_man_standing_on_a_pedestal_in_front_of_a_row_of_flags.jpg
+train-window.png https://raw.githubusercontent.com/dharmx/walls/main/chillop/a_cartoon_of_a_girl_sitting_on_a_bed_with_a_guitar.png
+golden-field.jpg https://raw.githubusercontent.com/dharmx/walls/main/anime/a_park_with_a_playground_and_trees_01.jpg
+seaside-shop.jpg https://raw.githubusercontent.com/dharmx/walls/main/m-26.jp/a_building_with_people_sitting_on_a_bench.jpg
+seagull-beach.jpg https://raw.githubusercontent.com/dharmx/walls/main/m-26.jp/a_bird_flying_over_a_beach.jpg
+dusk-trio.jpg https://raw.githubusercontent.com/dharmx/walls/main/anime/a_group_of_men_standing_on_a_beach.jpg
+clocktower-city.jpeg https://raw.githubusercontent.com/dharmx/walls/main/anime/a_cartoon_of_a_city_with_a_clock_tower.jpeg
+pink-street.jpeg https://raw.githubusercontent.com/dharmx/walls/main/anime/a_cartoon_of_girls_playing_instruments_on_a_street.jpeg
+starlit-pier.jpg https://raw.githubusercontent.com/dharmx/walls/main/anime/a_building_with_a_flag_on_the_roof.jpg
+sail-cliffs.jpg https://raw.githubusercontent.com/dharmx/walls/main/anime/a_cartoon_of_a_ship_and_a_boat_in_the_water.jpg
+night-sky-tree.jpg https://raw.githubusercontent.com/dharmx/walls/main/m-26.jp/a_tree_in_a_snowy_field.jpg
+neon-pink.png https://raw.githubusercontent.com/dharmx/walls/main/evangelion/a_cartoon_of_a_robot_and_a_girl_looking_at_a_pink_background.png
+autumn-camp.png https://raw.githubusercontent.com/dharmx/walls/main/anime/a_woman_sitting_in_a_chair_under_a_tent.png
+van-sunset.jpg https://raw.githubusercontent.com/dharmx/walls/main/m-26.jp/a_cartoon_of_a_woman_and_a_boy_sleeping_in_a_car.jpg
+cloud-tower.jpg https://raw.githubusercontent.com/dharmx/walls/main/anime/a_tower_with_a_building_and_trees.jpg
+flower-meadow.jpg https://raw.githubusercontent.com/dharmx/walls/main/anime/a_group_of_flowers_in_a_field.jpg
+crimson-coast.jpg https://raw.githubusercontent.com/dharmx/walls/main/m-26.jp/a_beach_with_trees_and_flowers.jpg
+airship-cliff.png https://raw.githubusercontent.com/dharmx/walls/main/anime/a_cartoon_of_a_airship_flying_over_a_mountain.png
+dream-rush.jpg https://raw.githubusercontent.com/dharmx/walls/main/anime/a_cartoon_of_a_man_playing_guitar_and_playing_music.jpg
+lavender-lines.jpg https://raw.githubusercontent.com/dharmx/walls/main/anime/a_cartoon_of_a_woman_walking_in_a_city.jpg
+sunken-city.jpg https://raw.githubusercontent.com/dharmx/walls/main/anime/a_girl_standing_on_a_broken_metal_pole.jpg

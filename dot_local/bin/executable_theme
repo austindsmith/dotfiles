@@ -1,0 +1,357 @@
+#!/usr/bin/env bash
+# theme — one command to change the whole desktop look.
+#
+#   theme                         show current theme
+#   theme set <image> [opts]      set wallpaper + regenerate every app's colors from it
+#        -m, --mode dark|light    color mode            (default: current, else dark)
+#        -s, --scheme <type>      matugen scheme type   (default: scheme-tonal-spot)
+#        -c, --color <#hex>       use a fixed source color instead of the image's
+#        -t, --transition <type>  awww transition       (default: random nice one)
+#   theme preset <name>           apply a named preset from ~/.config/theme/presets
+#   theme presets [--json]        list presets
+#   theme walls [--json]          list wallpapers
+#   theme random [--preset]       random wallpaper (or random preset)
+#   theme mode [dark|light|toggle]
+#   theme restore                 (login) restore wallpaper; regenerate colors if missing
+#   theme setup                   one-time: VS Code theme extension + GTK theme + fix stale symlinks
+#   theme fetch                   download the curated wallpaper pack into ~/Pictures/Wallpapers
+#
+# Colors come from matugen (~/.config/matugen). Wallpapers are drawn by awww with an animated
+# transition. Generated files are listed in ~/.local/share/chezmoi/.chezmoiignore.
+set -euo pipefail
+
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/theme"
+STATE_FILE="$STATE_DIR/state"
+CURRENT_WALL="$STATE_DIR/wallpaper"          # symlink to the current image (used by hyprlock)
+PRESET_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/theme/presets"
+WALL_DIRS=("$HOME/.config/wallpaper" "$HOME/Pictures/Wallpapers")
+VSCODE_EXT_SRC="$HOME/.local/share/theme/vscode-matugen"
+DEFAULT_PRESET="night-drive"
+
+mkdir -p "$STATE_DIR"
+
+die()  { printf 'theme: %s\n' "$*" >&2; exit 1; }
+have() { command -v "$1" >/dev/null 2>&1; }
+log()  { [[ -t 1 ]] && printf '\e[2m›\e[0m %s\n' "$*" || true; }
+
+# ── state ────────────────────────────────────────────────────────────────────
+WALLPAPER="" MODE="dark" SCHEME="scheme-tonal-spot" SOURCE_COLOR="" PRESET=""
+load_state() { [[ -f "$STATE_FILE" ]] && source "$STATE_FILE" || true; }
+save_state() {
+  {
+    printf 'WALLPAPER=%q\n' "$WALLPAPER"
+    printf 'MODE=%q\n' "$MODE"
+    printf 'SCHEME=%q\n' "$SCHEME"
+    printf 'SOURCE_COLOR=%q\n' "$SOURCE_COLOR"
+    printf 'PRESET=%q\n' "$PRESET"
+  } >"$STATE_FILE.tmp" && mv "$STATE_FILE.tmp" "$STATE_FILE"
+  ln -sfn "$WALLPAPER" "$CURRENT_WALL"
+}
+
+# ── wallpapers ───────────────────────────────────────────────────────────────
+list_walls() {
+  local d
+  for d in "${WALL_DIRS[@]}"; do
+    [[ -d "$d" ]] || continue
+    find -L "$d" -maxdepth 2 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' \
+      -o -iname '*.webp' -o -iname '*.gif' \) 2>/dev/null
+  done | sort
+}
+
+resolve_wall() {  # accepts an absolute path, a path relative to cwd, or a bare file name
+  local w="$1" d
+  [[ -f "$w" ]] && { realpath "$w"; return; }
+  for d in "${WALL_DIRS[@]}"; do
+    [[ -f "$d/$w" ]] && { realpath "$d/$w"; return; }
+  done
+  die "wallpaper not found: $w"
+}
+
+ensure_awww() {
+  have awww || return 1
+  if ! awww query >/dev/null 2>&1; then
+    # 9>&- : the daemon must not inherit our flock fd, or the lock would never be released.
+    (setsid awww-daemon 9>&- >/dev/null 2>&1 &)
+    for _ in $(seq 1 30); do awww query >/dev/null 2>&1 && break; sleep 0.1; done
+  fi
+}
+
+draw_wall() {  # $1 image, $2 transition ("" = random)
+  local img="$1" tr="${2:-}" pos="center"
+  ensure_awww || { log "awww not available; skipping wallpaper"; return 0; }
+  if [[ -z "$tr" ]]; then
+    local pool=(grow outer wipe wave center)
+    tr="${pool[RANDOM % ${#pool[@]}]}"
+  fi
+  # Grow from the cursor when Hyprland can tell us where it is (awww wants bottom-left origin
+  # per output; the 0..1 fraction of the focused monitor keeps it correct on multi-monitor).
+  if [[ "$tr" == grow || "$tr" == outer ]] && have hyprctl && have jq; then
+    pos=$(hyprctl -j cursorpos 2>/dev/null | jq -r --argjson m "$(hyprctl -j monitors 2>/dev/null)" '
+      . as $c | ($m[] | select(.focused)) as $f
+      | (($c.x - $f.x) / ($f.width / $f.scale)) as $fx
+      | (1 - ($c.y - $f.y) / ($f.height / $f.scale)) as $fy
+      | "\([0,[$fx,1]|min]|max),\([0,[$fy,1]|min]|max)"' 2>/dev/null || echo center)
+  fi
+  awww img "$img" \
+    --transition-type "$tr" --transition-pos "$pos" --transition-angle $((RANDOM % 360)) \
+    --transition-duration 1.4 --transition-fps 144 --transition-bezier .54,0,.34,.99 \
+    --resize crop >/dev/null 2>&1 || awww img "$img" >/dev/null 2>&1 || true
+}
+
+# ── color generation + reloads ───────────────────────────────────────────────
+fix_stale_gtk_links() {
+  # Old setups symlinked ~/.config/gtk-4.0/gtk.css into a theme dir (e.g. Gruvbox-Retro). matugen
+  # would write THROUGH the link and clobber that theme, so move such links aside (not deleted).
+  local f
+  for f in "$HOME/.config/gtk-4.0/gtk.css" "$HOME/.config/gtk-4.0/gtk-dark.css" \
+           "$HOME/.config/gtk-4.0/assets" "$HOME/.config/gtk-3.0/gtk.css"; do
+    if [[ -L "$f" ]]; then
+      mv "$f" "$f.pre-theme-symlink"
+      log "moved stale symlink aside: $f"
+    fi
+  done
+}
+
+generate() {
+  have matugen || die "matugen is not installed"
+  fix_stale_gtk_links
+  mkdir -p "$HOME/.config/hypr/generated" "$HOME/.config/quickshell/generated" \
+           "$HOME/.config/qt5ct/colors" "$HOME/.config/qt6ct/colors" "$HOME/.config/rofi/themes" \
+           "$HOME/.config/vesktop/themes" "$HOME/.config/micro/colorschemes" "$VSCODE_EXT_SRC/themes"
+  local args=(-m "$MODE" -t "$SCHEME" -q)
+  if [[ -n "$SOURCE_COLOR" ]]; then
+    matugen color hex "$SOURCE_COLOR" "${args[@]}"
+  else
+    matugen image "$WALLPAPER" "${args[@]}" --prefer saturation
+  fi
+}
+
+reload_apps() {
+  # GTK: dark/light preference (portal → Electron/Chromium/libadwaita) + bounce the theme name so
+  # running GTK3 apps re-read gtk.css.
+  if have gsettings; then
+    local gtk_theme="adw-gtk3-dark" scheme="prefer-dark"
+    [[ "$MODE" == light ]] && { gtk_theme="adw-gtk3"; scheme="prefer-light"; }
+    gsettings set org.gnome.desktop.interface color-scheme "$scheme" 2>/dev/null || true
+    gsettings set org.gnome.desktop.interface gtk-theme "Adwaita" 2>/dev/null || true
+    sleep 0.4
+    gsettings set org.gnome.desktop.interface gtk-theme "$gtk_theme" 2>/dev/null || true
+  fi
+  # The GTK portal (file chooser) is long-running and caches gtk.css; it's stateless and D-Bus
+  # activated, so restarting it makes the next "Open/Browse…" dialog use the new colors.
+  systemctl --user try-restart xdg-desktop-portal-gtk.service 2>/dev/null || true
+  pkill -USR1 -x kitty 2>/dev/null || true                       # kitty re-reads config + colors
+  have hyprctl && hyprctl reload config-only >/dev/null 2>&1 || true   # borders (Lua reloads colors)
+  pgrep -x swaync >/dev/null && swaync-client -rs >/dev/null 2>&1 || true
+  # Firefox (pywalfox reads ~/.cache/wal/colors.json, written by matugen)
+  have pywalfox && pywalfox update >/dev/null 2>&1 || true
+  apply_vscode
+  # Quickshell watches generated/colors.json itself and animates the change.
+}
+
+# VS Code ignores changes to a theme extension's file (it caches theme colors in its state DB),
+# so colors go in as settings overrides instead, which VS Code applies live. The repo strips these
+# keys at commit time via a git clean filter (see .gitattributes / `just bootstrap`).
+apply_vscode() {
+  have jq || return 0
+  local theme="$VSCODE_EXT_SRC/themes/matugen-color-theme.json" base="Default Dark Modern" s out
+  [[ -f "$theme" ]] || return 0
+  [[ "$MODE" == light ]] && base="Default Light Modern"
+  for s in "$HOME/.config/Code - OSS/User/settings.json" "$HOME/.config/Code/User/settings.json" \
+           "$HOME/.config/VSCodium/User/settings.json"; do
+    [[ -f "$s" ]] || continue
+    out=$(jq --indent 4 --arg base "$base" --slurpfile t "$theme" '
+        .["workbench.colorTheme"] = $base
+      | .["workbench.colorCustomizations"] = $t[0].colors
+      | .["editor.tokenColorCustomizations"] = { textMateRules: $t[0].tokenColors }
+      | .["editor.semanticTokenColorCustomizations"] = { enabled: true, rules: $t[0].semanticTokenColors }
+    ' "$s" 2>/dev/null) || { log "skipped $s (not plain JSON)"; continue; }
+    printf '%s\n' "$out" >"$s"   # write through the symlink rather than replacing it
+  done
+}
+
+notify_done() {
+  have notify-send || return 0
+  local label="${PRESET:-$(basename "$WALLPAPER")}"
+  notify-send -a theme -i "$WALLPAPER" -t 2500 "Theme applied" "$label · $MODE" 2>/dev/null || true
+}
+
+apply() {  # uses globals; $1 = transition
+  exec 9>"$STATE_DIR/lock"
+  flock -n 9 || die "another theme change is in progress"
+  draw_wall "$WALLPAPER" "${1:-}"
+  generate
+  save_state
+  reload_apps
+  notify_done
+}
+
+# ── presets ──────────────────────────────────────────────────────────────────
+# A preset is a small shell file: NAME, WALLPAPER, MODE, SCHEME, optional COLOR, TRANSITION.
+preset_file() { local f="$PRESET_DIR/$1.conf"; [[ -f "$f" ]] || die "no such preset: $1"; echo "$f"; }
+
+cmd_preset() {
+  local name="${1:?usage: theme preset <name>}" f
+  f=$(preset_file "$name")
+  local NAME="" WALLPAPER_P="" MODE_P="" SCHEME_P="" COLOR="" TRANSITION=""
+  # shellcheck disable=SC1090
+  eval "$(sed -e 's/^WALLPAPER=/WALLPAPER_P=/' -e 's/^MODE=/MODE_P=/' -e 's/^SCHEME=/SCHEME_P=/' "$f")"
+  WALLPAPER=$(resolve_wall "$WALLPAPER_P")
+  MODE="${MODE_P:-dark}"; SCHEME="${SCHEME_P:-scheme-tonal-spot}"; SOURCE_COLOR="$COLOR"; PRESET="$name"
+  apply "$TRANSITION"
+}
+
+cmd_presets() {
+  local f json=0; [[ "${1:-}" == --json ]] && json=1
+  [[ $json == 1 ]] && printf '['
+  local first=1
+  for f in "$PRESET_DIR"/*.conf; do
+    [[ -f "$f" ]] || continue
+    local NAME="" WALLPAPER="" MODE="" SCHEME="" COLOR="" TRANSITION="" id wall
+    # shellcheck disable=SC1090
+    source "$f"
+    id=$(basename "$f" .conf)
+    wall=$( (resolve_wall "$WALLPAPER") 2>/dev/null || true)
+    if [[ $json == 1 ]]; then
+      [[ $first == 1 ]] || printf ','
+      first=0
+      jq -cn --arg id "$id" --arg name "${NAME:-$id}" --arg wall "$wall" --arg mode "${MODE:-dark}" \
+        --arg scheme "${SCHEME:-scheme-tonal-spot}" --arg color "$COLOR" \
+        '{id:$id,name:$name,wallpaper:$wall,mode:$mode,scheme:$scheme,color:$color}'
+    else
+      printf '%-18s %-26s %-6s %s\n' "$id" "${NAME:-$id}" "${MODE:-dark}" "${SCHEME:-scheme-tonal-spot}"
+    fi
+  done
+  [[ $json == 1 ]] && printf ']\n'
+  return 0
+}
+
+# ── commands ─────────────────────────────────────────────────────────────────
+cmd_status() {
+  load_state
+  if [[ -z "$WALLPAPER" ]]; then echo "no theme applied yet — try: theme preset $DEFAULT_PRESET"; return; fi
+  printf 'preset     %s\nwallpaper  %s\nmode       %s\nscheme     %s\n' \
+    "${PRESET:--}" "$WALLPAPER" "$MODE" "$SCHEME"
+  [[ -n "$SOURCE_COLOR" ]] && printf 'color      %s\n' "$SOURCE_COLOR"
+  return 0
+}
+
+cmd_set() {
+  load_state
+  local img="" tr="" color_set=0
+  while [[ $# -gt 0 ]]; do
+    case "$1" in
+      -m|--mode) MODE="$2"; shift 2 ;;
+      -s|--scheme) SCHEME="$2"; shift 2 ;;
+      -c|--color) SOURCE_COLOR="$2"; color_set=1; shift 2 ;;
+      -t|--transition) tr="$2"; shift 2 ;;
+      -*) die "unknown option: $1" ;;
+      *) img="$1"; shift ;;
+    esac
+  done
+  [[ -n "$img" ]] || die "usage: theme set <image> [-m dark|light] [-s scheme] [-c #hex]"
+  WALLPAPER=$(resolve_wall "$img")
+  [[ $color_set == 1 ]] || SOURCE_COLOR=""   # picking a wallpaper means "colors from the image"
+  PRESET=""
+  [[ "$MODE" == dark || "$MODE" == light ]] || die "mode must be dark or light"
+  apply "$tr"
+}
+
+cmd_random() {
+  if [[ "${1:-}" == --preset ]]; then
+    local p; p=$(find "$PRESET_DIR" -name '*.conf' -printf '%f\n' | sed 's/\.conf$//' | shuf -n1)
+    [[ -n "$p" ]] || die "no presets"
+    cmd_preset "$p"; return
+  fi
+  load_state
+  local w; w=$(list_walls | grep -vxF "$WALLPAPER" | shuf -n1 || true)
+  [[ -n "$w" ]] || die "no wallpapers found in: ${WALL_DIRS[*]}"
+  cmd_set "$w"
+}
+
+cmd_mode() {
+  load_state
+  [[ -n "$WALLPAPER" ]] || die "no theme applied yet"
+  case "${1:-toggle}" in
+    dark|light) MODE="$1" ;;
+    toggle) [[ "$MODE" == dark ]] && MODE=light || MODE=dark ;;
+    *) die "usage: theme mode [dark|light|toggle]" ;;
+  esac
+  exec 9>"$STATE_DIR/lock"; flock -n 9 || die "another theme change is in progress"
+  generate; save_state; reload_apps; notify_done
+}
+
+cmd_restore() {
+  load_state
+  if [[ -z "$WALLPAPER" || ! -f "$WALLPAPER" ]]; then
+    [[ -f "$PRESET_DIR/$DEFAULT_PRESET.conf" ]] && { cmd_preset "$DEFAULT_PRESET"; return; }
+    local w; w=$(list_walls | head -n1); [[ -n "$w" ]] || die "no wallpapers"
+    cmd_set "$w"; return
+  fi
+  exec 9>"$STATE_DIR/lock"; flock -w 10 9 || die "another theme change is in progress"
+  ensure_awww && { awww restore >/dev/null 2>&1 || awww img "$WALLPAPER" --transition-type none >/dev/null 2>&1 || true; }
+  # Regenerate if an output is missing (fresh machine) or a template / the matugen config
+  # changed since the last run (e.g. after `chezmoi apply` brought new templates).
+  local stamp="$HOME/.config/quickshell/generated/colors.json"
+  if [[ ! -f "$stamp" || ! -f "$HOME/.config/gtk-4.0/gtk.css" \
+        || -L "$HOME/.config/gtk-4.0/gtk.css" || ! -f "$HOME/.config/kitty/colors.conf" \
+        || -n "$(find -L "$HOME/.config/matugen" -type f -newer "$stamp" -print -quit 2>/dev/null)" ]]; then
+    generate; reload_apps
+  fi
+}
+
+cmd_setup() {
+  # 1) adw-gtk3: GTK3 twin of libadwaita, recolored by our gtk.css. Prefer the package; chezmoi's
+  #    .chezmoiexternal.toml also drops a copy in ~/.local/share/themes so it works without root.
+  if [[ ! -d /usr/share/themes/adw-gtk3-dark && ! -d "$HOME/.local/share/themes/adw-gtk3-dark" ]]; then
+    echo "adw-gtk3 is missing: run 'chezmoi apply' (fetches it) or 'sudo pacman -S adw-gtk-theme'"
+  fi
+  fix_stale_gtk_links
+
+  # 2) VS Code: colors are injected as settings (apply_vscode). Remove the old theme-extension
+  #    links from earlier versions of this script; VS Code cached that theme and showed stale colors.
+  local ext_root
+  for ext_root in "$HOME/.vscode-oss/extensions" "$HOME/.vscode/extensions"; do
+    [[ -L "$ext_root/local.matugen-theme-1.0.0" ]] && rm "$ext_root/local.matugen-theme-1.0.0"
+  done
+  mkdir -p "$VSCODE_EXT_SRC/themes"
+
+  # 3) Make sure there's a generated theme to look at.
+  load_state
+  if [[ -z "$WALLPAPER" ]]; then cmd_restore; else generate; reload_apps; fi
+}
+
+cmd_fetch() {
+  local dest="$HOME/Pictures/Wallpapers" list="${XDG_CONFIG_HOME:-$HOME/.config}/theme/wallpapers.txt"
+  [[ -f "$list" ]] || die "missing $list"
+  mkdir -p "$dest"
+  local name url n=0
+  while read -r name url; do
+    [[ -z "$name" || "$name" == \#* ]] && continue
+    [[ -f "$dest/$name" ]] && continue
+    if curl -fsSL --retry 2 -o "$dest/$name.part" "$url"; then
+      mv "$dest/$name.part" "$dest/$name"; n=$((n + 1)); log "got $name"
+    else
+      rm -f "$dest/$name.part"; echo "theme: failed: $name" >&2
+    fi
+  done <"$list"
+  echo "downloaded $n new wallpaper(s) into $dest"
+}
+
+case "${1:-status}" in
+  status) cmd_status ;;
+  set) shift; cmd_set "$@" ;;
+  preset) shift; cmd_preset "$@" ;;
+  presets|list) shift; cmd_presets "$@" ;;
+  walls) shift; if [[ "${1:-}" == --json ]]; then list_walls | jq -R . | jq -sc .; else list_walls; fi ;;
+  random) shift; cmd_random "$@" ;;
+  mode) shift; cmd_mode "$@" ;;
+  restore) cmd_restore ;;
+  setup) cmd_setup ;;
+  fetch) cmd_fetch ;;
+  -h|--help|help) sed -n '2,22p' "$0" | sed 's/^# \{0,1\}//' ;;
+  *) # `theme <file>` shorthand
+     if [[ -f "$1" ]] || [[ -n "$(for d in "${WALL_DIRS[@]}"; do [[ -f "$d/$1" ]] && echo y; done)" ]]; then
+       cmd_set "$@"
+     else die "unknown command: $1 (see: theme help)"; fi ;;
+esac

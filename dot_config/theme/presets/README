@@ -1,0 +1,5 @@
+Theme presets for ~/.local/bin/theme. One file per preset: `theme preset <file-name-without-.conf>`.
+Keys: NAME, WALLPAPER (file name in ~/.config/wallpaper or ~/Pictures/Wallpapers, or a full path),
+MODE (dark|light), SCHEME (matugen -t: scheme-tonal-spot, -content, -expressive, -fidelity,
+-fruit-salad, -monochrome, -neutral, -rainbow, -vibrant), optional COLOR="#hex" (fixed accent
+instead of the wallpaper's), optional TRANSITION (awww: grow, outer, wipe, wave, center, fade, ...).

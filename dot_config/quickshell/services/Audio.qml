@@ -116,9 +116,9 @@ Item {
             id: card
             anchors.fill: parent
             implicitHeight: content.implicitHeight + 28
-            radius: 10
-            color: Theme.background
-            border.color: Theme.accent
+            radius: Theme.radius
+            color: Theme.surfaceContainer
+            border.color: Theme.outlineVariant
             border.width: 1
 
 
@@ -134,7 +134,7 @@ Item {
 
                     Text {
                         text: root.sink?.description ?? "No sink"
-                        color: Theme.accent
+                        color: Theme.text
                         elide: Text.ElideRight
                         Layout.fillWidth: true
                         font {
@@ -223,7 +223,7 @@ Item {
 
                             Text {
                                 text: modelData.description || modelData.name
-                                color: Theme.accent
+                                color: modelData === root.sink ? Theme.accent : Theme.text
                                 elide: Text.ElideRight
                                 Layout.fillWidth: true
                                 font {
@@ -232,10 +232,9 @@ Item {
                                 }
                             }
 
-                            MouseArea {
-                                anchors.fill: parent
-                                acceptedButtons: Qt.LeftButton
-                                onClicked: root.switchToSink(modelData)
+                            // TapHandler (not MouseArea): items inside a RowLayout must not use anchors.
+                            TapHandler {
+                                onTapped: root.switchToSink(modelData)
                             }
                         }
                     }

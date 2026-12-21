@@ -1,3 +1,4 @@
+-- Keybindings. Cheat sheet: NOTES.md in the chezmoi source dir.
 local terminal = "kitty"
 local fileManager = "thunar"
 local menu = "qs ipc call launcher toggle"
@@ -51,7 +52,8 @@ hl.bind(mainMod .. " + V", hl.dsp.workspace.toggle_special(""))
 hl.bind(mainMod .. " + SHIFT + V", hl.dsp.window.move({ workspace = "special:" }))
 hl.bind(mainMod .. " + M", hl.dsp.workspace.toggle_special(""))
 hl.bind(mainMod .. " + SHIFT + M", hl.dsp.window.move({ workspace = "special:" }))
-
+hl.bind(mainMod .. " + A", hl.dsp.workspace.toggle_special("󰚩"))
+hl.bind(mainMod .. " + SHIFT + A", hl.dsp.window.move({ workspace = "special:󰚩" }))
 
 -- Scroll through existing workspaces with mainMod + scroll
 hl.bind(mainMod .. " + mouse_down", hl.dsp.focus({ workspace = "e+1" }))
@@ -82,8 +84,8 @@ hl.bind(
     hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"),
     { locked = true, repeating = true }
 )
-hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%+"), { locked = true, repeating = true })
-hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-"), { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%+ && qs ipc call osd brightness"), { locked = true, repeating = true })
+hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%- && qs ipc call osd brightness"), { locked = true, repeating = true })
 
 -- Requires playerctl
 hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })
@@ -96,8 +98,33 @@ hl.bind(mainMod .. " + CTRL + S", hl.dsp.exec_cmd("hyprshot -m output --freeze -
 hl.bind(mainMod .. " + CTRL + W", hl.dsp.exec_cmd("hyprshot -m window --freeze --clipboard-only"))
 hl.bind(mainMod .. " + CTRL + R", hl.dsp.exec_cmd("hyprshot -m region --freeze --clipboard-only"))
 
+-- Screenshot → annotate (satty): region, then draw/crop; Enter copies, Ctrl+S saves
+hl.bind(
+    mainMod .. " + CTRL + A",
+    hl.dsp.exec_cmd("mkdir -p ~/Pictures/Screenshots && hyprshot -m region --freeze --raw | satty --filename -")
+)
+
+-- 1Password quick access (search + autofill anywhere)
+hl.bind(mainMod .. " + SHIFT + P", hl.dsp.exec_cmd("1password --quick-access"))
+
 -- Color picker
 hl.bind(mainMod .. " + CTRL + C", hl.dsp.exec_cmd("hyprpicker"))
 
--- Hyprlock (lock computer)
-hl.bind(mainMod .. " + l", hl.dsp.exec_cmd("hyprlock"))
+-- Notifications: control center (calendar + history), do-not-disturb
+hl.bind(mainMod .. " + N", hl.dsp.exec_cmd("qs ipc call notifications toggle"))
+hl.bind(mainMod .. " + SHIFT + N", hl.dsp.exec_cmd("qs ipc call notifications dnd"))
+
+-- Lock / session menu
+hl.bind(mainMod .. " + L", hl.dsp.exec_cmd("loginctl lock-session"))
+hl.bind(mainMod .. " + Escape", hl.dsp.exec_cmd("qs ipc call session toggle"))
+
+-- Theme: picker (wallpapers + presets), random wallpaper, dark/light toggle
+hl.bind(mainMod .. " + W", hl.dsp.exec_cmd("qs ipc call picker toggle"))
+hl.bind(mainMod .. " + SHIFT + W", hl.dsp.exec_cmd("$HOME/.local/bin/theme random"))
+hl.bind(mainMod .. " + ALT + W", hl.dsp.exec_cmd("$HOME/.local/bin/theme mode toggle"))
+
+-- Clipboard history (rofi plugin)
+hl.bind(
+    mainMod .. " + CTRL + V",
+    hl.dsp.exec_cmd('rofi -show clipboard -modi "clipboard:$HOME/.config/rofi/plugins/cliphist-rofi-img" -show-icons')
+)

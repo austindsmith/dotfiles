@@ -1,0 +1,4 @@
+module picker
+Chip 1.0 Chip.qml
+Picker 1.0 Picker.qml
+SessionMenu 1.0 SessionMenu.qml

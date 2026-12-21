@@ -1,1 +1,8 @@
+# Local-only docs (per request: not committed)
+NOTES.md
+CLAUDE.md
+.claude/
+
+# Local secrets / scratch data
 settings_files/
+*.local

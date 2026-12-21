@@ -6,10 +6,11 @@ import Quickshell
 import Quickshell.Widgets
 import Quickshell.Io
 import Quickshell.Wayland
+import "../../config"
 
 PanelWindow {
     id: launcher
-    visible: LauncherState.visible
+    visible: false
     WlrLayershell.layer: WlrLayer.Overlay
     WlrLayershell.keyboardFocus: WlrKeyboardFocus.Exclusive
     color: "transparent"
@@ -56,9 +57,13 @@ PanelWindow {
     Rectangle {
         id: box
         anchors.centerIn: parent
-        width: 560
-        height: 360
-        color: Qt.rgba(0, 0, 0, 0.8)
+        width: 600
+        height: 420
+        radius: Theme.radius + 4
+        color: Qt.alpha(Theme.surfaceContainer, 0.94)
+        border.width: 1
+        border.color: Theme.outlineVariant
+        clip: true
 
         MouseArea {
             anchors.fill: parent
@@ -67,6 +72,7 @@ PanelWindow {
 
         ColumnLayout {
             anchors.fill: parent
+            anchors.margins: 8
             spacing: 8
 
             RowLayout {
@@ -82,7 +88,11 @@ PanelWindow {
                     Layout.fillWidth: true
                     placeholderText: "Run…"
                     font.pixelSize: 18
-                    color: "white"
+                    font.family: Theme.fontFamily
+                    color: Theme.text
+                    placeholderTextColor: Theme.textDim
+                    selectionColor: Theme.primary
+                    selectedTextColor: Theme.primaryText
                     focus: true
 
                     padding: 15
@@ -126,9 +136,11 @@ PanelWindow {
                     const q = launcher.query.trim();
 
                     if (q === "") {
-                        return allEntries;
+                        return allEntries.sort((a, b) => a.name.localeCompare(b.name));
                     } else {
-                        return allEntries.filter(d => d.name && d.name.toLowerCase().includes(q));
+                        const ql = q.toLowerCase();
+                        const hits = allEntries.filter(d => d.name && (d.name.toLowerCase().includes(ql) || (d.genericName ?? "").toLowerCase().includes(ql) || (d.keywords ?? []).some(k => k.toLowerCase().includes(ql))));
+                        return hits.sort((a, b) => (b.name.toLowerCase().startsWith(ql) ? 1 : 0) - (a.name.toLowerCase().startsWith(ql) ? 1 : 0));
                     }
                 }
             }
@@ -146,9 +158,10 @@ PanelWindow {
                 highlightRangeMode: ListView.ApplyRange
                 highlightMoveDuration: 80
                 highlight: Rectangle {
-                    radius: 4
-                    opacity: 0.45
-                    color: input.palette.highlight
+                    radius: Theme.radiusSmall
+                    color: Theme.selection
+                    border.width: 1
+                    border.color: Qt.alpha(Theme.primary, 0.5)
                 }
 
                 delegate: Item {
@@ -176,7 +189,7 @@ PanelWindow {
                         }
                         Text {
                             id: label
-                            color: "white"
+                            color: entry.ListView.isCurrentItem ? Theme.primary : Theme.text
                             text: modelData.name
                             font.pointSize: 13
                             elide: Text.ElideRight

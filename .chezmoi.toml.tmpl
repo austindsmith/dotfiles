@@ -11,8 +11,6 @@ recipients = [
 [sudo]
 command = "sudo"
 
-[data]
-theme_active = {{ promptStringOnce . "theme_active" "active theme" "polycarbonate-ayu-dark" | quote }}
-
+# "desktop" or "laptop": selects hypr/<device>/ monitors+workspaces, gaps and hypridle timings.
 [data.device]
-name = {{ promptStringOnce . "device.name" "device" | quote }}
+name = {{ promptStringOnce . "device.name" "device (desktop/laptop)" | quote }}

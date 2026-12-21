@@ -1,0 +1,10 @@
+# Optional apps that fit this setup — install with: just packages extras
+# (same syntax as packages.txt; "a|b" = either satisfies it)
+
+localsend|localsend-bin          # AirDrop-style file sharing with phones/other PCs
+mission-center                   # Task manager: CPU/GPU/disk/network graphs
+easyeffects                      # PipeWire EQ / mic noise suppression
+nwg-displays                     # Drag-and-drop monitor layout → writes Hyprland monitor config
+python-pywalfox (aur)            # Firefox recolors with the wallpaper (also needs the Pywalfox add-on, then `pywalfox install`)
+1password (aur)                  # Desktop app (SSH agent, op-ssh-sign for git signing)
+1password-cli (aur)              # `op` — secrets in scripts, `op plugin` shell plugins

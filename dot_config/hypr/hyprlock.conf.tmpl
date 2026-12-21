@@ -1,0 +1,85 @@
+# Hyprlock — colors + wallpaper follow `theme` (generated/hyprlock-colors.conf, state/theme/wallpaper).
+source = {{ .chezmoi.homeDir }}/.config/hypr/generated/hyprlock-colors.conf
+
+$font = JetBrainsMono Nerd Font
+
+general {
+    hide_cursor = true
+    ignore_empty_input = true
+}
+
+animations {
+    enabled = true
+    bezier = ease, 0.25, 1, 0.5, 1
+    animation = fadeIn, 1, 5, ease
+    animation = fadeOut, 1, 5, ease
+    animation = inputFieldDots, 1, 2, ease
+}
+
+background {
+    monitor =
+    path = {{ .chezmoi.homeDir }}/.local/state/theme/wallpaper
+    blur_passes = 3
+    blur_size = 6
+    brightness = 0.7
+    vibrancy = 0.17
+}
+
+# Date
+label {
+    monitor =
+    text = cmd[update:60000] date +"%A, %B %d"
+    color = $on_surface_variant
+    font_size = 22
+    font_family = $font
+    position = 0, 320
+    halign = center
+    valign = center
+}
+
+# Time
+label {
+    monitor =
+    text = $TIME12
+    color = $on_surface
+    font_size = 110
+    font_family = $font ExtraBold
+    position = 0, 210
+    halign = center
+    valign = center
+}
+
+# User
+label {
+    monitor =
+    text =   $USER
+    color = $primary
+    font_size = 16
+    font_family = $font
+    position = 0, -80
+    halign = center
+    valign = center
+}
+
+input-field {
+    monitor =
+    size = 320, 56
+    outline_thickness = 2
+    rounding = -1
+    dots_size = 0.22
+    dots_spacing = 0.3
+    dots_center = true
+    outer_color = $primary
+    inner_color = $surface_high
+    font_color = $on_surface
+    check_color = $tertiary
+    fail_color = $error
+    capslock_color = $tertiary
+    fade_on_empty = false
+    font_family = $font
+    placeholder_text = <i>password…</i>
+    fail_text = <i>$FAIL ($ATTEMPTS)</i>
+    position = 0, -150
+    halign = center
+    valign = center
+}

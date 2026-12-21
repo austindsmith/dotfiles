@@ -1,0 +1,18 @@
+{
+    "workbench.settings.showAISearchToggle": false,
+    "gitlens.ai.enabled": false,
+    "githubPullRequests.codingAgent.enabled": false,
+    "security.workspace.trust.banner": "never",
+    "security.workspace.trust.untrustedFiles": "open",
+    "workbench.secondarySideBar.defaultVisibility": "hidden",
+    "workbench.experimental.modernUI": true,
+    "ansible.python.interpreterPath": "/mnt/secondary_ssd/code/homelab/the-black-lodge/.venv/bin/python",
+    "vs-kubernetes": {
+        "vs-kubernetes.crd-code-completion": "enabled",
+        "vscode-kubernetes.minikube-path-linux": "/home/austin/.local/state/vs-kubernetes/tools/minikube/linux-amd64/minikube"
+    },
+    "redhat.telemetry.enabled": false,
+    "claudeCode.preferredLocation": "panel",
+    "editor.fontFamily": "'JetBrainsMono Nerd Font', monospace",
+    "window.titleBarStyle": "custom"
+}

@@ -1,0 +1,72 @@
+# Packages this dotfile setup expects. Install what's missing with: just packages
+# Optional apps: system/extras.txt (just packages extras). Snapshots: just snapshots.
+# Names are checked with `pacman -T`, so anything that *provides* the name counts
+# (e.g. CachyOS's noctalia-qs satisfies "quickshell"). AUR names are marked (aur).
+
+# Compositor + session
+hyprland
+hyprlock
+hypridle
+hyprpolkitagent
+hyprshot
+hyprpicker
+xdg-desktop-portal-hyprland
+xdg-desktop-portal-gtk
+gnome-keyring
+sddm
+upower
+
+# Shell / theming pipeline
+quickshell
+awww
+matugen
+qt6ct
+qt5ct
+papirus-icon-theme
+noto-fonts
+noto-fonts-emoji
+ttf-jetbrains-mono-nerd
+ttf-firacode-nerd
+catppuccin-cursors-macchiato (aur)
+
+# Desktop utilities
+kitty
+rofi
+thunar
+pavucontrol-qt
+cliphist
+wl-clipboard
+brightnessctl
+playerctl
+libnotify
+networkmanager
+nm-connection-editor
+bluez
+bluez-utils
+blueman
+satty
+jq
+imagemagick
+
+# Terminal tooling
+zsh
+zsh-antidote (aur)
+starship
+atuin
+zoxide
+direnv
+eza
+bat
+chezmoi
+age
+just
+kanata (aur)
+boxes (aur)
+git-delta
+yazi
+btop
+
+# System health
+pacman-contrib
+rebuild-detector
+uwsm

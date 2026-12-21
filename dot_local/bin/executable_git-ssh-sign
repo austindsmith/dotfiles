@@ -1,0 +1,48 @@
+#!/bin/sh
+# gpg.ssh.program for git: sign with 1Password when its SSH agent is up *and holds the
+# signing key*, else ssh-keygen. git calls this like ssh-keygen:
+#   -Y sign -n git -f <signingKey> [file]   (and -Y verify / find-principals for checks)
+op_sign=/opt/1Password/op-ssh-sign
+op_sock=$HOME/.1password/agent.sock
+
+key_of() { # the base64 blob of the key given with -f, if it's a public key file
+    while [ $# -gt 0 ]; do
+        [ "$1" = "-f" ] && [ -r "$2" ] && case $2 in *.pub) cut -d' ' -f2 "$2"; return ;; esac
+        shift
+    done
+}
+
+if [ "$1" = "-Y" ] && [ "$2" = "sign" ] && [ -x "$op_sign" ] && [ -S "$op_sock" ]; then
+    blob=$(key_of "$@")
+    if [ -n "$blob" ] && SSH_AUTH_SOCK=$op_sock ssh-add -L 2>/dev/null | grep -qF "$blob"; then
+        exec "$op_sign" "$@"
+    fi
+fi
+
+# Fallback: ssh-keygen. With a *.pub key it needs the key in ssh-agent; if it isn't
+# loaded there, use the private key next to it so ssh-keygen reads it directly.
+if [ "$1" = "-Y" ] && [ "$2" = "sign" ]; then
+    n=$#
+    i=0
+    while [ "$i" -lt "$n" ]; do
+        arg=$1
+        shift
+        i=$((i + 1))
+        if [ "$arg" = "-f" ] && [ "$i" -lt "$n" ]; then
+            key=$1
+            shift
+            i=$((i + 1))
+            case $key in
+            *.pub)
+                if [ -r "${key%.pub}" ] && ! ssh-add -L 2>/dev/null | grep -qF "$(cut -d' ' -f2 "$key")"; then
+                    key=${key%.pub}
+                fi
+                ;;
+            esac
+            set -- "$@" -f "$key"
+        else
+            set -- "$@" "$arg"
+        fi
+    done
+fi
+exec ssh-keygen "$@"

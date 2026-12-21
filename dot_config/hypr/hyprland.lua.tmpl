@@ -1,19 +1,6 @@
--- COLORS
-
-require("shared.colors")
-
 -- MONITORS
 
 require("{{ .device.name }}.monitors")
-
--- MY PROGRAMS
-
--- See https://wiki.hypr.land/Configuring/Keywords/
-
--- Set programs that you use
-local terminal = "kitty"
-local fileManager = "thunar"
-local menu = "qs ipc call launcher toggle"
 
 -- EXEC-ONCE
 
@@ -38,7 +25,7 @@ require("shared.environment_variables")
 -- LOOK AND FEEL
 
 
--- Source: ~/.config/hypr/laptop/appearance.conf — convert this file to Lua and ensure it is on Lua's package.path.
+-- Gaps (per device) + theme-driven border colors
 require("shared.appearance")
 
 -- https://wiki.hypr.land/Configuring/Variables/#decoration
@@ -133,23 +120,23 @@ hl.animation({
 hl.animation({
     leaf = "workspaces",
     enabled = true,
-    speed = 1.94,
-    bezier = "almostLinear",
-    style = "slide",
+    speed = 3.5,
+    bezier = "easeOutQuint",
+    style = "slidefade 15%",
 })
 hl.animation({
     leaf = "workspacesIn",
     enabled = true,
-    speed = 1.21,
-    bezier = "almostLinear",
-    style = "slide",
+    speed = 3.5,
+    bezier = "easeOutQuint",
+    style = "slidefade 15%",
 })
 hl.animation({
     leaf = "workspacesOut",
     enabled = true,
-    speed = 1.94,
-    bezier = "almostLinear",
-    style = "slide",
+    speed = 3.5,
+    bezier = "easeOutQuint",
+    style = "slidefade 15%",
 })
 hl.animation({
     leaf = "zoomFactor",
@@ -168,6 +155,7 @@ require("shared.keybindings")
 require("{{ .device.name }}.workspaces")
 
 require("shared.window_rules")
+require("shared.layer_rules")
 require("shared.workspace_rules")
 
 hl.config({
@@ -179,16 +167,21 @@ hl.config({
         inactive_opacity = 1.0,
         shadow = {
             enabled = true,
-            range = 4,
+            range = 18,
             render_power = 3,
-            color = "rgba(1a1a1aee)",
+            color = "rgba(00000066)",
         },
+        -- slight dim on unfocused windows gives depth without hurting readability
+        dim_inactive = true,
+        dim_strength = 0.06,
         -- https://wiki.hypr.land/Configuring/Variables/#blur
         blur = {
             enabled = true,
-            size = 3,
-            passes = 1,
+            size = 6,
+            passes = 3,
+            noise = 0.02,
             vibrancy = 0.1696,
+            popups = true,
         },
     },
     -- https://wiki.hypr.land/Configuring/Variables/#animations

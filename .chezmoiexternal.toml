@@ -1,0 +1,20 @@
+# Things chezmoi downloads into $HOME (no root needed, same on every machine).
+# `chezmoi apply` fetches them; they refresh after refreshPeriod. https://www.chezmoi.io/reference/special-files/chezmoiexternal-format/
+
+# adw-gtk3: GTK3 port of libadwaita. The `theme` command recolors it via ~/.config/gtk-3.0/gtk.css,
+# which is what makes GTK3 apps and the GTK file chooser match everything else.
+[".local/share/themes/adw-gtk3"]
+    type = "archive"
+    url = "https://github.com/lassekongo83/adw-gtk3/releases/download/v6.5/adw-gtk3v6.5.tar.xz"
+    stripComponents = 1
+    include = ["adw-gtk3/**"]
+    exact = true
+    refreshPeriod = "2160h"
+
+[".local/share/themes/adw-gtk3-dark"]
+    type = "archive"
+    url = "https://github.com/lassekongo83/adw-gtk3/releases/download/v6.5/adw-gtk3v6.5.tar.xz"
+    stripComponents = 1
+    include = ["adw-gtk3-dark/**"]
+    exact = true
+    refreshPeriod = "2160h"

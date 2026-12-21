@@ -1,0 +1,42 @@
+# hypridle — lock, dim and sleep when idle. Started from shared/autostart.lua.
+general {
+    # Lock 1Password too (only if it's running: `1password --lock` would otherwise start it).
+    lock_cmd = pgrep -x 1password >/dev/null && 1password --lock; pidof hyprlock || hyprlock
+    before_sleep_cmd = loginctl lock-session       # lock before suspend
+    after_sleep_cmd = hyprctl dispatch 'hl.dsp.dpms({ action = "on" })'
+    ignore_dbus_inhibit = false                    # videos/calls keep the screen awake
+}
+{{- if eq .device.name "laptop" }}
+
+# Laptop: dim, lock, screen off, then suspend.
+listener {
+    timeout = 150
+    on-timeout = brightnessctl -s set 10%
+    on-resume = brightnessctl -r
+}
+listener {
+    timeout = 300
+    on-timeout = loginctl lock-session
+}
+listener {
+    timeout = 330
+    on-timeout = hyprctl dispatch 'hl.dsp.dpms({ action = "off" })'
+    on-resume = hyprctl dispatch 'hl.dsp.dpms({ action = "on" })'
+}
+listener {
+    timeout = 900
+    on-timeout = systemctl suspend
+}
+{{- else }}
+
+# Desktop: lock after 15 min, screens off after 20. No auto-suspend.
+listener {
+    timeout = 900
+    on-timeout = loginctl lock-session
+}
+listener {
+    timeout = 1200
+    on-timeout = hyprctl dispatch 'hl.dsp.dpms({ action = "off" })'
+    on-resume = hyprctl dispatch 'hl.dsp.dpms({ action = "on" })'
+}
+{{- end }}

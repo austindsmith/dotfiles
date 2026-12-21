@@ -1,16 +1,21 @@
+local HOME = os.getenv("HOME")
+
 hl.on("hyprland.start", function()
-    hl.exec_cmd("hyprpaper")
-    --hl.exec_cmd("waybar")
-    hl.exec_cmd("qs")
-    hl.exec_cmd("swaync")
-    hl.exec_cmd("vesktop")
-    hl.exec_cmd("obsidian")
-    hl.exec_cmd("virt-manager")
-    hl.exec_cmd("1password")
-    hl.exec_cmd("godot")
-    hl.exec_cmd("dbus-update-activation-environment --systemd WAYLAND_DISPLAY XDG_CURRENT_DESKTOP")
+    -- Session env first, so everything launched via D-Bus/systemd (portals, polkit) sees Wayland.
     hl.exec_cmd("dbus-update-activation-environment --systemd --all")
     hl.exec_cmd("systemctl --user start hyprpolkitagent")
-    hl.exec_cmd("tldr --update")
+
+    -- Desktop shell
+    hl.exec_cmd(HOME .. "/.local/bin/theme restore") -- starts awww-daemon, restores wallpaper + colors
+    hl.exec_cmd("qs") -- bar, launcher, notifications, OSD, picker
+    hl.exec_cmd("hypridle")
     hl.exec_cmd("wl-paste --watch cliphist store")
+
+    -- Apps (only those that exist on this machine)
+    for _, app in ipairs({ "vesktop", "obsidian", "1password --silent", "virt-manager", "godot" }) do
+        local bin = app:match("^(%S+)")
+        hl.exec_cmd("command -v " .. bin .. " >/dev/null && " .. app)
+    end
+
+    hl.exec_cmd("command -v tldr >/dev/null && tldr --update")
 end)

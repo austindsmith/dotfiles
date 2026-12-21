@@ -1,0 +1,2 @@
+{{- /* Lets `git log --show-signature` verify our own SSH-signed commits. */ -}}
+austindsmith_accounts@proton.me namespaces="git" {{ include "private_dot_ssh/keys/encrypted_austin@theblacklodge.org.pub.age" | decrypt | trim }}

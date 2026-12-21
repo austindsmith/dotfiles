@@ -1,0 +1,7 @@
+# Quickshell is the notification daemon. This user-level file shadows the
+# system ones (swaync, dunst) so D-Bus activation never starts a second daemon
+# that would steal the name from qs. If qs is already running it registers the
+# name itself; otherwise start it.
+[D-BUS Service]
+Name=org.freedesktop.Notifications
+Exec=/bin/sh -c 'pgrep -u "$(id -u)" -x qs >/dev/null && exec sleep 5 || exec qs'

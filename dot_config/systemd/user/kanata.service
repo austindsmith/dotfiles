@@ -5,7 +5,8 @@ Documentation=https://github.com/jtroo/kanata
 [Service]
 Type=simple
 ExecStart=/usr/bin/kanata
-Restart=no
+Restart=on-failure
+RestartSec=3
 
 [Install]
 WantedBy=default.target
