@@ -1,0 +1,35 @@
+# Local rebuild of CachyOS's noctalia-qs (Quickshell fork) against the Qt that's installed now.
+# Why: quickshell uses private Qt APIs, so it must be rebuilt after every Qt minor update;
+# when the distro package lags, `qs` warns "built against Qt X but the system has Qt Y".
+#
+# Build + install:  just quickshell-rebuild     (or: cd here && makepkg -si --cleanbuild)
+# pkgrel 2.5 sorts above CachyOS's 0.0.12-2/-2.1 but below a real rebuild (-3), so a proper
+# distro update replaces this automatically.
+pkgname=noctalia-qs
+pkgver=0.0.12
+pkgrel=2.5
+pkgdesc="Noctalia's Quickshell fork, rebuilt locally against the installed Qt"
+arch=(x86_64)
+url="https://github.com/noctalia-dev/noctalia-qs"
+license=(LGPL-3.0-only GPL-3.0-only)
+depends=(gcc-libs glibc hicolor-icon-theme jemalloc libdrm libglvnd libpipewire libxcb mesa pam
+         qt6-base qt6-declarative qt6-svg qt6-wayland wayland polkit)
+makedepends=(git cmake ninja pkgconf qt6-shadertools spirv-tools cli11 wayland-protocols)
+provides=(quickshell)
+conflicts=(quickshell quickshell-git)
+source=("$pkgname::git+$url.git#tag=v$pkgver")
+sha256sums=('SKIP')
+
+build() {
+  cmake -S "$pkgname" -B build -G Ninja \
+    -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+    -DCMAKE_INSTALL_PREFIX=/usr \
+    -DINSTALL_QML_PREFIX=lib/qt6/qml \
+    -DDISTRIBUTOR="local rebuild (chezmoi system/pkgbuilds)" \
+    -DCRASH_HANDLER=OFF
+  cmake --build build
+}
+
+package() {
+  DESTDIR="$pkgdir" cmake --install build
+}

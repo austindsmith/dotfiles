@@ -6,3 +6,7 @@ CLAUDE.md
 # Local secrets / scratch data
 settings_files/
 *.local
+system/pkgbuilds/*/src/
+system/pkgbuilds/*/pkg/
+system/pkgbuilds/*/noctalia-qs/
+system/pkgbuilds/*/*.pkg.tar.*

@@ -54,6 +54,12 @@ login *args:
 snapshots *args:
     {{ src }}/system/setup-snapshots.sh {{ args }}
 
+# Rebuild Quickshell (noctalia-qs) against the installed Qt, then restart the shell. Needs sudo.
+quickshell-rebuild:
+    cd {{ src }}/system/pkgbuilds/noctalia-qs && makepkg -si --cleanbuild --syncdeps
+    rm -rf {{ src }}/system/pkgbuilds/noctalia-qs/{src,pkg,noctalia-qs,build,*.pkg.tar.*}
+    qs kill; qs -d >/dev/null 2>&1; sleep 2; qs log | grep -m1 -E 'built against|Configuration Loaded' || true
+
 # Packages that need a rebuild after a library update (e.g. quickshell after a Qt bump)
 rebuilds:
     @command -v checkrebuild >/dev/null || { echo "install rebuild-detector first (just packages)"; exit 1; }
