@@ -14,5 +14,7 @@
     "redhat.telemetry.enabled": false,
     "claudeCode.preferredLocation": "panel",
     "editor.fontFamily": "'JetBrainsMono Nerd Font', monospace",
-    "window.titleBarStyle": "custom"
+    "window.titleBarStyle": "custom",
+    "dbt.dbtPythonPathOverride": "${workspaceFolder}/dags/.venv/bin/python",
+    "editor.formatOnSave": true
 }
